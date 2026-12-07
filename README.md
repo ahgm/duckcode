@@ -6,6 +6,8 @@
 
 **DuckCode** جستجوی رایگان DuckDuckGo را با قابلیت جستجوی عمیق برای OpenCode فراهم میکند.
 
+برنامههای آتی را در [ROADMAP](ROADMAP.md) ببینید.
+
 ## چرا؟
 
 پروایدرهای داخلی OpenCode (`exa`, `tavily`, `firecrawl`, ...) همگی نیاز به API key و ثبتنام دارند و برای کاربران داخل ایران محدودیت دارند. DuckCode مستقیم از endpoint HTML DuckDuckGo استفاده میکند: کاملاً رایگان، بدون محدودیت جغرافیایی، و **صفر وابستگی npm**.
@@ -105,6 +107,8 @@ MIT
 </div>
 
 <div dir="ltr" align="left">
+
+See [ROADMAP](ROADMAP.md) for planned improvements.
 
 ## Why
 
