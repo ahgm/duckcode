@@ -1,0 +1,12 @@
+{
+  "name": "opencode-duckduckgo-websearch",
+  "version": "1.0.0",
+  "description": "Free DuckDuckGo web search provider and deep-search tool for OpenCode v2 — no API key, no account.",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "keywords": ["opencode", "opencode-plugin", "duckduckgo", "web-search", "deep-search"],
+  "scripts": {
+    "test": "bun test"
+  }
+}
