@@ -1,8 +1,8 @@
-# opencode-duckduckgo-websearch
+# DuckCode
 
 جستجوی وب **رایگان** برای [OpenCode](https://opencode.ai) v2 — بدون API key، بدون ثبتنام، و قابل استفاده از ایران.
 
-Free DuckDuckGo web search for OpenCode v2 — no API key, no account, works from Iran. Includes a normal `websearch` provider and a separate `web_deepsearch` tool with iterative refinement and page-content extraction.
+**DuckCode** — free DuckDuckGo web search for OpenCode v2 — no API key, no account, works from Iran. Includes a normal `websearch` provider and a separate `web_deepsearch` tool with iterative refinement and page-content extraction.
 
 ## چرا؟ / Why
 
@@ -13,7 +13,7 @@ Built-in OpenCode search providers need an API key and are geo-restricted for us
 ## نصب / Install
 
 ```sh
-opencode plugin add github:ahgm/opencode-duckduckgo-websearch
+opencode plugin add github:ahgm/duckcode
 ```
 
 یا در `opencode.json`:
@@ -21,7 +21,7 @@ opencode plugin add github:ahgm/opencode-duckduckgo-websearch
 ```json
 {
   "websearch": { "provider": "duckduckgo" },
-  "plugins": ["github:ahgm/opencode-duckduckgo-websearch"]
+  "plugins": ["github:ahgm/duckcode"]
 }
 ```
 
@@ -62,7 +62,7 @@ Use web_deepsearch to research "Rust async runtimes comparison"
 {
   "plugins": [
     {
-      "package": "github:ahgm/opencode-duckduckgo-websearch",
+      "package": "github:ahgm/duckcode",
       "options": {
         "maxSources": 5,
         "maxIterations": 2,

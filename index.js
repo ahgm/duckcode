@@ -207,7 +207,7 @@ export async function search(query, signal, fetchImpl = fetch) {
 }
 
 export default {
-  id: "duckduckgo-websearch",
+  id: "duckcode",
   async setup(ctx) {
     const defaults = ctx.options || {};
 
