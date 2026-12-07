@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { parseResults, refineQuery, extractContent, deepSearch, formatReport } from "../index.js";
+import plugin from "../index.js";
 
 const html = readFileSync(new URL("./fixtures/ddg-results.html", import.meta.url), "utf8");
 
@@ -67,4 +68,72 @@ test("formatReport renders sources and stats as markdown", () => {
   expect(report).toContain("## [A](https://a.com)");
   expect(report).toContain("body");
   expect(report).toContain("iterations");
+});
+
+test("deepSearch retains snippets when content extraction is disabled", async () => {
+  const fakeFetch = async () => ({ ok: true, text: async () => html });
+  const result = await deepSearch("typescript", { maxContentLength: 0, maxIterations: 1, fetchImpl: fakeFetch });
+  expect(result.sources.length).toBe(2);
+  expect(result.sources[0].content).toBe("");
+  expect(result.sources[0].snippet).toBe("First result snippet text");
+});
+
+test("deepSearch retains sources when page fetch fails", async () => {
+  let n = 0;
+  const fakeFetch = async () => {
+    n++;
+    if (n === 1) return { ok: true, text: async () => html };
+    throw new Error("blocked");
+  };
+  const result = await deepSearch("typescript", { maxIterations: 1, fetchImpl: fakeFetch });
+  expect(result.sources.length).toBe(2);
+  expect(result.sources[0].snippet).toBe("First result snippet text");
+});
+
+test("deepSearch surfaces search errors instead of a silent empty report", async () => {
+  const challenge = readFileSync(new URL("./fixtures/ddg-challenge.html", import.meta.url), "utf8");
+  const fakeFetch = async () => ({ ok: true, text: async () => challenge });
+  const result = await deepSearch("typescript", { maxIterations: 1, fetchImpl: fakeFetch });
+  expect(result.error).toContain("no results");
+  expect(formatReport(result)).toContain("no results");
+});
+
+test("formatReport prints snippet when content is empty", () => {
+  const report = formatReport({
+    query: "q",
+    sources: [{ title: "A", url: "https://a.com", snippet: "snippet text", content: "" }],
+    iterationsUsed: 1,
+    domainCount: 1,
+  });
+  expect(report).toContain("snippet text");
+});
+
+test("deepSearch respects a timeout on a hanging fetch", async () => {
+  const hanging = (_url, opts) => new Promise((_resolve, reject) => {
+    opts?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+  });
+  const result = await deepSearch("typescript", { maxIterations: 1, timeout: 20, fetchImpl: hanging });
+  expect(result.error).toBeDefined();
+});
+
+test("setup registers the websearch provider and the deep search tool", async () => {
+  const registered = {};
+  const ctx = {
+    options: {},
+    websearch: {
+      transform: async (fn) => fn({
+        add: (provider) => { registered.provider = provider; },
+        default: { set: (id) => { registered.defaultProvider = id; } },
+      }),
+    },
+    tool: {
+      transform: async (fn) => fn({
+        add: (tool) => { registered.tool = tool; },
+      }),
+    },
+  };
+  await plugin.setup(ctx);
+  expect(registered.provider.id).toBe("duckduckgo");
+  expect(registered.defaultProvider).toBe("duckduckgo");
+  expect(registered.tool.name).toBe("web_deepsearch");
 });

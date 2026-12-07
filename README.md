@@ -52,6 +52,9 @@ Use web_deepsearch to research "Rust async runtimes comparison"
 | `maxIterations` | 3 | حداکثر دورهای refinement |
 | `includeContent` | true | استخراج متن صفحات |
 | `maxContentLength` | 4000 | حداکثر کاراکتر per page |
+| `timeout` | 15000 | مهلت جستجو به میلیثانیه |
+
+اگر استخراج محتوا شکست بخورد یا `includeContent:false` باشد، منابع به همان **عنوان، لینک و snippet** خود نگه داشته میشوند و حذف نمیشوند. خطای جستجو نیز در خروجی query مشخص میشود.
 
 ### تنظیمات پلاگین / Plugin options
 
@@ -63,7 +66,8 @@ Use web_deepsearch to research "Rust async runtimes comparison"
       "options": {
         "maxSources": 5,
         "maxIterations": 2,
-        "maxContentLength": 2000
+        "maxContentLength": 2000,
+        "timeout": 10000
       }
     }
   ]

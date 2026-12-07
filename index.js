@@ -74,24 +74,34 @@ function confidence(sources, maxSources) {
   );
 }
 
+function withTimeout(signal, timeout) {
+  const timer = AbortSignal.timeout(Math.max(1, timeout));
+  if (!signal) return timer;
+  return typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timer]) : signal;
+}
+
 export async function deepSearch(query, options = {}, signal) {
   const {
     maxSources = 8,
     maxIterations = 3,
     maxContentLength = 4000,
+    timeout = 15000,
     fetchImpl = fetch,
   } = options;
+  const effectiveSignal = withTimeout(signal, timeout);
 
   const sources = [];
   const seen = new Set();
   let iterationsUsed = 0;
   let currentQuery = query;
+  let error;
 
   for (let i = 0; i < maxIterations; i++) {
     let results;
     try {
-      results = await search(currentQuery, signal, fetchImpl);
-    } catch {
+      results = await search(currentQuery, effectiveSignal, fetchImpl);
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
       break;
     }
     iterationsUsed++;
@@ -99,9 +109,18 @@ export async function deepSearch(query, options = {}, signal) {
     for (const result of results) {
       if (seen.has(result.url)) continue;
       seen.add(result.url);
-      const content = await extractContent(result.url, signal, fetchImpl, maxContentLength);
-      if (!content) continue;
-      sources.push({ ...result, content, domain: getDomain(result.url) });
+      let content = "";
+      if (maxContentLength > 0) {
+        content = await extractContent(result.url, effectiveSignal, fetchImpl, maxContentLength);
+      }
+      sources.push({
+        url: result.url,
+        title: result.title,
+        snippet: result.content || "",
+        content,
+        domain: getDomain(result.url),
+        time: result.time,
+      });
       if (sources.length >= maxSources) break;
     }
 
@@ -116,6 +135,7 @@ export async function deepSearch(query, options = {}, signal) {
     sources,
     iterationsUsed,
     domainCount: new Set(sources.map((s) => s.domain).filter(Boolean)).size,
+    ...(error ? { error } : {}),
   };
 }
 
@@ -123,10 +143,12 @@ export function formatReport(result) {
   const lines = [`# Deep search: ${result.query}`, ""];
   for (const source of result.sources) {
     lines.push(`## [${source.title}](${source.url})`);
+    if (source.snippet) lines.push("", source.snippet);
     if (source.content) lines.push("", source.content);
     lines.push("");
   }
   lines.push(`---`, `iterations: ${result.iterationsUsed}`, `domains: ${result.domainCount}`);
+  if (result.error) lines.push(`error: ${result.error}`);
   return lines.join("\n");
 }
 
@@ -210,20 +232,21 @@ export default {
             maxIterations: { type: "number", description: "Maximum refinement rounds (default 3)" },
             includeContent: { type: "boolean", description: "Include extracted page content (default true)" },
             maxContentLength: { type: "number", description: "Max characters per page (default 4000)" },
+            timeout: { type: "number", description: "Per-search timeout in ms (default 15000)" },
           },
           required: ["query"],
           additionalProperties: false,
         },
         execute: async (input, context) => {
+          const maxSources = Math.max(1, Math.floor(input.maxSources ?? defaults.maxSources ?? 8));
+          const maxIterations = Math.max(1, Math.floor(input.maxIterations ?? defaults.maxIterations ?? 3));
+          const maxContentLength = input.includeContent === false
+            ? 0
+            : Math.max(0, Math.floor(input.maxContentLength ?? defaults.maxContentLength ?? 4000));
+          const timeout = Math.max(1, Math.floor(input.timeout ?? defaults.timeout ?? 15000));
           const result = await deepSearch(
             input.query,
-            {
-              maxSources: input.maxSources ?? defaults.maxSources ?? 8,
-              maxIterations: input.maxIterations ?? defaults.maxIterations ?? 3,
-              maxContentLength: input.includeContent === false
-                ? 0
-                : (input.maxContentLength ?? defaults.maxContentLength ?? 4000),
-            },
+            { maxSources, maxIterations, maxContentLength, timeout },
             context.signal,
           );
           return { content: formatReport(result) };
