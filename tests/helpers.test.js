@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { parseResults, refineQuery } from "../index.js";
+import { parseResults, refineQuery, extractContent, deepSearch } from "../index.js";
 
 const html = readFileSync(new URL("./fixtures/ddg-results.html", import.meta.url), "utf8");
 
@@ -28,4 +28,31 @@ test("refineQuery appends frequent new keywords", () => {
 
 test("refineQuery falls back to original query when no new words", () => {
   expect(refineQuery("typescript", [])).toBe("typescript");
+});
+
+test("extractContent strips tags and truncates", async () => {
+  const fakeFetch = async () => ({
+    ok: true,
+    text: async () => "<html><script>bad()</script><main><h1>Hello</h1><p>World</p></main></html>",
+  });
+  const text = await extractContent("https://example.com", null, fakeFetch);
+  expect(text).toContain("Hello");
+  expect(text).not.toContain("bad()");
+});
+
+test("extractContent returns empty string on fetch failure", async () => {
+  const fakeFetch = async () => { throw new Error("timeout"); };
+  expect(await extractContent("https://example.com", null, fakeFetch)).toBe("");
+});
+
+test("deepSearch deduplicates URLs across iterations", async () => {
+  let calls = 0;
+  const fakeFetch = async () => {
+    calls++;
+    return { ok: true, text: async () => html };
+  };
+  const result = await deepSearch("typescript", { maxIterations: 3, maxSources: 10, fetchImpl: fakeFetch });
+  const urls = result.sources.map(s => s.url);
+  expect(new Set(urls).size).toBe(urls.length);
+  expect(result.iterationsUsed).toBeLessThanOrEqual(3);
 });

@@ -63,6 +63,62 @@ const STOPWORDS = new Set([
   "your", "guide", "tutorial",
 ]);
 
+function confidence(sources, maxSources) {
+  if (sources.length === 0) return 0;
+  const avgLength = sources.reduce((sum, s) => sum + (s.content || "").length, 0) / sources.length;
+  const domains = new Set(sources.map((s) => getDomain(s.url)).filter(Boolean));
+  return (
+    0.4 * Math.min(1, sources.length / maxSources) +
+    0.4 * Math.min(1, avgLength / 2000) +
+    0.2 * (domains.size / sources.length)
+  );
+}
+
+export async function deepSearch(query, options = {}, signal) {
+  const {
+    maxSources = 8,
+    maxIterations = 3,
+    maxContentLength = 4000,
+    fetchImpl = fetch,
+  } = options;
+
+  const sources = [];
+  const seen = new Set();
+  let iterationsUsed = 0;
+  let currentQuery = query;
+
+  for (let i = 0; i < maxIterations; i++) {
+    let results;
+    try {
+      results = await search(currentQuery, signal, fetchImpl);
+    } catch {
+      break;
+    }
+    iterationsUsed++;
+
+    for (const result of results) {
+      if (seen.has(result.url)) continue;
+      seen.add(result.url);
+      const content = await extractContent(result.url, signal, fetchImpl, maxContentLength);
+      if (!content) continue;
+      sources.push({ ...result, content, domain: getDomain(result.url) });
+      if (sources.length >= maxSources) break;
+    }
+
+    if (sources.length >= maxSources || confidence(sources, maxSources) >= 0.7) break;
+    const next = refineQuery(query, sources);
+    if (next === currentQuery) break;
+    currentQuery = next;
+  }
+
+  return {
+    query,
+    sources,
+    iterationsUsed,
+    domainCount: new Set(sources.map((s) => s.domain).filter(Boolean)).size,
+  };
+}
+
 export function refineQuery(query, sources) {
   const queryWords = new Set(query.toLowerCase().split(/\s+/));
   const counts = new Map();
@@ -78,6 +134,29 @@ export function refineQuery(query, sources) {
     .slice(0, 2)
     .map(([word]) => word);
   return top.length ? `${query} ${top.join(" ")}` : query;
+}
+
+export async function extractContent(url, signal, fetchImpl = fetch, maxContentLength = 4000) {
+  try {
+    const response = await fetchImpl(url, { headers: HEADERS, signal });
+    if (!response.ok) return "";
+    let html = await response.text();
+    html = html.replace(/<script[\s\S]*?<\/script>/gi, "");
+    html = html.replace(/<style[\s\S]*?<\/style>/gi, "");
+    html = html.replace(/<(nav|header|footer|aside|iframe)[\s\S]*?<\/\1>/gi, "");
+    const text = decodeEntities(html.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+    return text.slice(0, maxContentLength);
+  } catch {
+    return "";
+  }
+}
+
+export function getDomain(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
 }
 
 export async function search(query, signal, fetchImpl = fetch) {
