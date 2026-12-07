@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { parseResults, refineQuery, extractContent, deepSearch } from "../index.js";
+import { parseResults, refineQuery, extractContent, deepSearch, formatReport } from "../index.js";
 
 const html = readFileSync(new URL("./fixtures/ddg-results.html", import.meta.url), "utf8");
 
@@ -55,4 +55,16 @@ test("deepSearch deduplicates URLs across iterations", async () => {
   const urls = result.sources.map(s => s.url);
   expect(new Set(urls).size).toBe(urls.length);
   expect(result.iterationsUsed).toBeLessThanOrEqual(3);
+});
+
+test("formatReport renders sources and stats as markdown", () => {
+  const report = formatReport({
+    query: "test",
+    sources: [{ title: "A", url: "https://a.com", content: "body", domain: "a.com" }],
+    iterationsUsed: 2,
+    domainCount: 1,
+  });
+  expect(report).toContain("## [A](https://a.com)");
+  expect(report).toContain("body");
+  expect(report).toContain("iterations");
 });

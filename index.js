@@ -119,6 +119,17 @@ export async function deepSearch(query, options = {}, signal) {
   };
 }
 
+export function formatReport(result) {
+  const lines = [`# Deep search: ${result.query}`, ""];
+  for (const source of result.sources) {
+    lines.push(`## [${source.title}](${source.url})`);
+    if (source.content) lines.push("", source.content);
+    lines.push("");
+  }
+  lines.push(`---`, `iterations: ${result.iterationsUsed}`, `domains: ${result.domainCount}`);
+  return lines.join("\n");
+}
+
 export function refineQuery(query, sources) {
   const queryWords = new Set(query.toLowerCase().split(/\s+/));
   const counts = new Map();
@@ -172,3 +183,52 @@ export async function search(query, signal, fetchImpl = fetch) {
   }
   return results;
 }
+
+export default {
+  id: "duckduckgo-websearch",
+  async setup(ctx) {
+    const defaults = ctx.options || {};
+
+    await ctx.websearch.transform((editor) => {
+      editor.add({
+        id: "duckduckgo",
+        name: "DuckDuckGo (free, no API key)",
+        execute: async ({ query }, { signal }) => search(query, signal),
+      });
+      editor.default.set("duckduckgo");
+    });
+
+    await ctx.tool.transform((editor) => {
+      editor.add({
+        name: "web_deepsearch",
+        description: "Deep web search via DuckDuckGo with iterative refinement and page content extraction. Free, no API key.",
+        input: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Search query" },
+            maxSources: { type: "number", description: "Maximum sources to collect (default 8)" },
+            maxIterations: { type: "number", description: "Maximum refinement rounds (default 3)" },
+            includeContent: { type: "boolean", description: "Include extracted page content (default true)" },
+            maxContentLength: { type: "number", description: "Max characters per page (default 4000)" },
+          },
+          required: ["query"],
+          additionalProperties: false,
+        },
+        execute: async (input, context) => {
+          const result = await deepSearch(
+            input.query,
+            {
+              maxSources: input.maxSources ?? defaults.maxSources ?? 8,
+              maxIterations: input.maxIterations ?? defaults.maxIterations ?? 3,
+              maxContentLength: input.includeContent === false
+                ? 0
+                : (input.maxContentLength ?? defaults.maxContentLength ?? 4000),
+            },
+            context.signal,
+          );
+          return { content: formatReport(result) };
+        },
+      });
+    });
+  },
+};
