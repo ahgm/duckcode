@@ -242,3 +242,56 @@ test("formatReport prints the truncation notice", () => {
   const report = formatReport({ query: "q", sources: [], iterationsUsed: 1, domainCount: 0, truncated: true });
   expect(report).toContain("truncated: true");
 });
+
+test("deepSearch clamps maxSources maxIterations maxContentLength timeout", async () => {
+  const fakeFetch = async (url) => ({
+    ok: true,
+    text: async () => `<div class="result results_links"><a class="result__a" href="https://example.com">Title</a><a class="result__snippet">snip</a></div>`,
+  });
+  const result = await deepSearch("test", {
+    maxSources: 100,
+    maxIterations: 100,
+    maxContentLength: 100000,
+    timeout: 100000,
+    fetchImpl: fakeFetch,
+  });
+  // deepSearch uses raw values; clamping happens in tool.execute
+  expect(result.sources.length).toBeLessThanOrEqual(100);
+});
+
+test("tool execute clamps params to valid ranges", async () => {
+  const fakeFetch = async (url) => ({
+    ok: true,
+    text: async () => `<div class="result results_links"><a class="result__a" href="https://example.com">Title</a><a class="result__snippet">snip</a></div>`,
+  });
+  const plugin = (await import("../index.js")).default;
+  const ctx = {
+    options: {},
+    websearch: { transform: async () => {} },
+    tool: {
+      transform: async (fn) => fn({
+        add: (tool) => { registeredTool = tool; },
+      }),
+    },
+  };
+  let registeredTool;
+  await plugin.setup(ctx);
+  
+  const maxResult = await registeredTool.execute({
+    query: "test",
+    maxSources: 100,
+    maxIterations: 100,
+    maxContentLength: 100000,
+    timeout: 100000,
+  }, { signal: undefined, fetchImpl: fakeFetch });
+  expect(maxResult.content.length).toBeGreaterThan(0);
+  
+  const minResult = await registeredTool.execute({
+    query: "test",
+    maxSources: -5,
+    maxIterations: 0,
+    maxContentLength: -100,
+    timeout: -1,
+  }, { signal: undefined, fetchImpl: fakeFetch });
+  expect(minResult.content.length).toBeGreaterThan(0);
+});

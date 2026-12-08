@@ -298,12 +298,12 @@ export default {
           additionalProperties: false,
         },
         execute: async (input, context) => {
-          const maxSources = Math.max(1, Math.floor(input.maxSources ?? defaults.maxSources ?? 8));
-          const maxIterations = Math.max(1, Math.floor(input.maxIterations ?? defaults.maxIterations ?? 3));
+          const maxSources = Math.min(20, Math.max(1, Math.floor(input.maxSources ?? defaults.maxSources ?? 8)));
+          const maxIterations = Math.min(10, Math.max(1, Math.floor(input.maxIterations ?? defaults.maxIterations ?? 3)));
           const maxContentLength = input.includeContent === false
             ? 0
-            : Math.max(0, Math.floor(input.maxContentLength ?? defaults.maxContentLength ?? 4000));
-          const timeout = Math.max(1, Math.floor(input.timeout ?? defaults.timeout ?? 15000));
+            : Math.min(8000, Math.max(0, Math.floor(input.maxContentLength ?? defaults.maxContentLength ?? 4000)));
+          const timeout = Math.min(60000, Math.max(1, Math.floor(input.timeout ?? defaults.timeout ?? 15000)));
           const result = await deepSearch(
             input.query,
             { maxSources, maxIterations, maxContentLength, timeout },
