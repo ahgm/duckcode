@@ -19,6 +19,16 @@ test("parseResults returns empty array for challenge page", () => {
   expect(parseResults(challenge)).toEqual([]);
 });
 
+test("decodeEntities handles &apos; and full hex entities", () => {
+  const html = `<div class="result results_links">
+    <a class="result__a" href="https://example.com">Title with &#x2014; em dash &apos; apostrophe &#x1F680; rocket</a>
+    <a class="result__snippet">Snippet with &apos; and &#x201C; curly quotes</a>
+  </div>`;
+  const results = parseResults(html);
+  expect(results[0].title).toBe("Title with — em dash ' apostrophe 🚀 rocket");
+  expect(results[0].content).toBe("Snippet with ' and “ curly quotes");
+});
+
 test("refineQuery appends frequent new keywords", () => {
   const sources = [
     { title: "TypeScript guide for beginners", content: "typescript tutorial typescript patterns patterns" },
