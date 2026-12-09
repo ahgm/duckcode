@@ -1,6 +1,6 @@
 {
   "name": "duckcode",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "DuckCode — free DuckDuckGo web search provider and deep-search tool for OpenCode v2 — no API key, no account.",
   "type": "module",
   "main": "index.js",
