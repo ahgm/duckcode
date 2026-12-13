@@ -6,8 +6,12 @@
 const DDG_URL = "https://html.duckduckgo.com/html/";
 
 const HEADERS = {
-  "User-Agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OpenCode-User/1.0; +https://opencode.ai",
-  "Accept-Language": "en-US,en;q=0.9",
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9,fa;q=0.8",
+  "Accept-Encoding": "gzip, deflate, br",
+  Connection: "keep-alive",
+  "Upgrade-Insecure-Requests": "1",
 };
 
 function decodeEntities(text) {
@@ -306,7 +310,7 @@ export default {
           const timeout = Math.min(60000, Math.max(1, Math.floor(input.timeout ?? defaults.timeout ?? 15000)));
           const result = await deepSearch(
             input.query,
-            { maxSources, maxIterations, maxContentLength, timeout },
+            { maxSources, maxIterations, maxContentLength, timeout, fetchImpl: context.fetchImpl },
             context.signal,
           );
           return { content: formatReport(result) };
